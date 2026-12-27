@@ -34,16 +34,29 @@ async function scrape(username) {
   const page = await context.newPage();
   try {
     await page.goto(`https://www.tiktok.com/@${username}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForTimeout(4000);
+
+    const tabLocator = page.locator('[data-e2e="repost-tab"], [class*="PRepost"]').first();
+    try {
+      await tabLocator.waitFor({ state: 'visible', timeout: 20000 });
+    } catch {
+      await page.waitForTimeout(2000);
+    }
 
     let clicked = false;
     for (const sel of [
+      page.locator('[data-e2e="repost-tab"]').first(),
       page.locator('[class*="PRepost"]').first(),
+      page.locator('p, [role="tab"]').filter({ hasText: /^reposts?$/i }).first(),
       page.locator('[class*="DivVideoFeedTab"]').getByText(/^reposts?$/i).first(),
     ]) {
-      if ((await sel.count()) > 0) { await sel.click(); await page.waitForTimeout(4000); clicked = true; break; }
+      if ((await sel.count()) > 0) {
+        await sel.click();
+        await page.waitForTimeout(4000);
+        clicked = true;
+        break;
+      }
     }
-    if (!clicked) return [];
+    if (!clicked) throw new Error('repost tab not found');
 
     await page.waitForSelector('a[href*="/video/"]', { timeout: 15000 });
 
